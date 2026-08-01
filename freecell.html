@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>フリーセル ― やさしい版</title>
+<style>
+  :root {
+    --felt: #2e6b4a;
+    --felt-dark: #1e4a32;
+    --slot: rgba(0,0,0,0.16);
+    --slot-line: rgba(255,255,255,0.35);
+    --card-bg: #ffffff;
+    --red: #c62828;
+    --black: #1a2733;
+    --gold: #f2c14e;
+    --pick: #ffd54f;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; width: 100%; overflow: hidden;
+    background: linear-gradient(var(--felt), var(--felt-dark));
+    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", system-ui, sans-serif;
+    color: #ffffff;
+    -webkit-text-size-adjust: 100%;
+  }
+  :root { --cw: 90px; --stagger: 26px; }
+  #app {
+    display: flex; flex-direction: column;
+    height: 100dvh; width: 100%;
+    max-width: 1200px; margin: 0 auto;
+    padding: clamp(8px, 2vh, 20px) clamp(10px, 2.5vw, 28px);
+    gap: clamp(4px, 1vh, 10px);
+    overflow: hidden;
+  }
+  header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
+  h1 { margin: 0; font-size: clamp(18px, 3.4vh, 30px); font-weight: 700; letter-spacing: 0.04em; }
+  .moves { font-size: clamp(13px, 2.2vh, 20px); background: rgba(0,0,0,0.2); padding: 5px 12px; border-radius: 999px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    font-family: inherit; font-weight: 700;
+    font-size: clamp(13px, 2.1vh, 18px);
+    background: #ffffff; color: #1e4a32;
+    border: none; border-radius: 10px;
+    padding: clamp(6px,1.2vh,11px) clamp(10px,1.6vw,18px); cursor: pointer;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.25);
+    min-height: clamp(40px, 6vh, 52px);
+  }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.25); }
+  button.ghost { background: rgba(255,255,255,0.15); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .banner {
+    background: rgba(0,0,0,0.25); border-radius: 10px;
+    padding: clamp(5px,1vh,10px) 16px; font-size: clamp(12px, 1.9vh, 18px);
+    text-align: center; line-height: 1.4; flex: 0 0 auto;
+  }
+  .banner b { color: var(--gold); }
+  .top-row, .board {
+    display: grid; grid-template-columns: repeat(8, var(--cw));
+    justify-content: center; gap: clamp(4px, 1.2vw, 14px);
+    flex: 0 0 auto;
+  }
+  .zone-label { text-align: center; font-size: clamp(11px, 1.7vh, 16px); opacity: 0.9; margin: 1px 0 0; flex: 0 0 auto; }
+  .pile { position: relative; width: var(--cw); }
+  .slot {
+    width: var(--cw); aspect-ratio: 5 / 7; border-radius: 10px;
+    background: var(--slot); border: 2px dashed var(--slot-line);
+    display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--cw) * 0.4); color: rgba(255,255,255,0.45);
+  }
+  .board { flex: 1 1 auto; align-content: start; min-height: 0; }
+  .tableau { min-height: 0; }
+  .card {
+    position: absolute; left: 0; right: 0;
+    width: var(--cw); aspect-ratio: 5 / 7;
+    background: var(--card-bg);
+    border-radius: 10px;
+    border: 2px solid rgba(0,0,0,0.2);
+    box-shadow: 0 2px 3px rgba(0,0,0,0.3);
+    cursor: pointer; user-select: none;
+    line-height: 1; touch-action: none;
+    overflow: hidden;
+  }
+  .card.red { color: var(--red); }
+  .card.black { color: var(--black); }
+  .card .corner {
+    position: absolute; font-weight: 800; line-height: 0.85;
+    display: flex; flex-direction: column; align-items: center;
+    font-size: calc(var(--cw) * 0.20);
+  }
+  .card .corner.tl { top: calc(var(--cw) * 0.05); left: calc(var(--cw) * 0.06); }
+  .card .corner.br { bottom: calc(var(--cw) * 0.05); right: calc(var(--cw) * 0.06); transform: rotate(180deg); }
+  .card .corner .csuit { font-size: 0.82em; }
+  .card .pips {
+    position: absolute; top: 16%; bottom: 16%; left: 25%; right: 25%;
+    display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: repeat(9, 1fr);
+    justify-items: center; align-items: center;
+  }
+  .card .pips .p { font-size: calc(var(--cw) * 0.17); line-height: 1; }
+  .card .pips .p.flip { transform: rotate(180deg); }
+  .card.rank9 .pips .p, .card.rank10 .pips .p { font-size: calc(var(--cw) * 0.155); }
+  .card .big-center {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--cw) * 0.62); font-weight: 700;
+  }
+  .card .face-letter {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--cw) * 0.56); font-weight: 800;
+  }
+  .card.picked { outline: 5px solid var(--pick); outline-offset: 1px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 400; }
+  .card.covered .pips,
+  .card.covered .corner.br,
+  .card.covered .big-center,
+  .card.covered .face-letter { display: none; }
+  /* while dragging, a lifted card must show its full face even if it was covered */
+  .card.dragging.covered .pips,
+  .card.dragging.covered .corner.br,
+  .card.dragging.covered .big-center,
+  .card.dragging.covered .face-letter { display: flex; }
+  .card.dragging.covered .pips { display: grid; }
+  .card.dragging { z-index: 500; box-shadow: 0 8px 18px rgba(0,0,0,0.55); cursor: grabbing; transition: none; pointer-events: none; }
+  .card.hintable { animation: pulse 1s ease-in-out infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 2px 3px rgba(0,0,0,0.3);} 50% { box-shadow: 0 0 0 5px var(--gold);} }
+  .pile.target-ok .slot { border-color: var(--gold); background: rgba(242,193,78,0.25); }
+  .cell .card, .foundation .card { top: 0; }
+  #win {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column;
+    background: rgba(0,0,0,0.72); z-index: 100; gap: 22px; text-align: center; padding: 20px;
+  }
+  #win.show { display: flex; }
+  #win h2 { font-size: clamp(34px, 10vw, 64px); margin: 0; color: var(--gold); }
+  #win p { margin: 0; font-size: clamp(18px, 4.5vw, 24px); }
+  #records-modal {
+    position: fixed; inset: 0; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.72); z-index: 100; padding: 20px;
+  }
+  #records-modal.show { display: flex; }
+  .rec-box {
+    background: #1e4a32; border: 3px solid var(--gold); border-radius: 16px;
+    padding: 22px; max-width: 480px; width: 100%; max-height: 88vh; overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+  }
+  .rec-box h2 { margin: 0 0 14px; color: var(--gold); font-size: clamp(22px, 5vw, 30px); text-align: center; }
+  .rec-box h3 { margin: 18px 0 8px; font-size: clamp(16px, 3.6vw, 20px); opacity: 0.9; }
+  .rec-best { display: flex; gap: 12px; }
+  .rec-best .card-stat {
+    flex: 1; background: rgba(0,0,0,0.25); border-radius: 12px; padding: 14px; text-align: center;
+  }
+  .rec-best .lbl { font-size: clamp(13px, 3vw, 16px); opacity: 0.85; }
+  .rec-best .val { font-size: clamp(22px, 6vw, 34px); font-weight: 800; color: var(--gold); margin-top: 4px; }
+  .rec-list { display: flex; flex-direction: column; gap: 6px; }
+  .rec-row {
+    display: flex; justify-content: space-between; gap: 10px;
+    background: rgba(0,0,0,0.18); border-radius: 8px; padding: 10px 14px;
+    font-size: clamp(14px, 3.4vw, 18px);
+  }
+  .rec-row .when { opacity: 0.75; }
+  .rec-empty { opacity: 0.7; padding: 10px 0; text-align: center; }
+  .rec-btns { display: flex; gap: 12px; margin-top: 18px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>フリーセル</h1>
+    <span class="moves" id="moves">手数 0</span>
+    <span class="moves" id="timer">時間 0:00</span>
+    <div class="controls">
+      <button class="ghost" id="undo">ひとつ戻す</button>
+      <button class="ghost" id="hint">ヒント</button>
+      <button class="ghost" id="records">記録</button>
+      <button id="new">新しく始める</button>
+    </div>
+  </header>
+  <div class="banner" id="banner">カードを<b>タップ</b>して選び、置きたい場所を<b>もう一度タップ</b>します。</div>
+  <div class="zone-label">あきスペース（4つまで置ける）　　　　　　　　　組札（A→K を積む）</div>
+  <div class="top-row">
+    <div class="pile cell" data-type="cell" data-index="0"><div class="slot">＋</div></div>
+    <div class="pile cell" data-type="cell" data-index="1"><div class="slot">＋</div></div>
+    <div class="pile cell" data-type="cell" data-index="2"><div class="slot">＋</div></div>
+    <div class="pile cell" data-type="cell" data-index="3"><div class="slot">＋</div></div>
+    <div class="pile foundation" data-type="foundation" data-index="0"><div class="slot">♠</div></div>
+    <div class="pile foundation" data-type="foundation" data-index="1"><div class="slot">♥</div></div>
+    <div class="pile foundation" data-type="foundation" data-index="2"><div class="slot">♦</div></div>
+    <div class="pile foundation" data-type="foundation" data-index="3"><div class="slot">♣</div></div>
+  </div>
+  <div class="zone-label">場札（色ちがいで大きい順にならべる）</div>
+  <div class="board" id="board"></div>
+</div>
+<div id="win">
+  <h2>あがり！</h2>
+  <p id="win-detail"></p>
+  <p id="win-record" style="color:var(--gold);font-weight:700;"></p>
+  <button id="win-new">もう一度あそぶ</button>
+</div>
+<div id="records-modal">
+  <div class="rec-box">
+    <h2>これまでの記録</h2>
+    <div class="rec-best" id="rec-best"></div>
+    <h3>最近のクリア</h3>
+    <div class="rec-list" id="rec-list"></div>
+    <div class="rec-btns">
+      <button class="ghost" id="rec-clear">記録を消す</button>
+      <button id="rec-close">とじる</button>
+    </div>
+  </div>
+</div>
+<script>
+const SUITS = ['S','H','D','C'];
+const SUIT_CHAR = { S:'♠', H:'♥', D:'♦', C:'♣' };
+const RANK_CHAR = { 1:'A',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K' };
+const isRed = s => s === 'H' || s === 'D';
+let state, history, moves, picked = null;
+let startTime = null, elapsed = 0, timerInterval = null, gameActive = false;
+let boardSolvable = true; // whether current deal is verified solvable
+const HS_KEY = 'freecell_senior_scores_v1';
+
+/* ---------- deck & deal ---------- */
+function newDeck() {
+  const d = [];
+  for (const s of SUITS) for (let r = 1; r <= 13; r++) d.push({ suit: s, rank: r });
+  for (let i = d.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [d[i], d[j]] = [d[j], d[i]];
+  }
+  return d;
+}
+function buildState(deck) {
+  const s = { tableau: Array.from({ length: 8 }, () => []), cells: [null,null,null,null], foundations: {S:[],H:[],D:[],C:[]} };
+  deck.forEach((c, i) => s.tableau[i % 8].push(c));
+  return s;
+}
+let initialDeck = null;
+let initialSolution = null;
+async function dealSolvable() {
+  // Short per-attempt cap + many attempts finds a solvable deal faster and
+  // more reliably than one long attempt (most solvable deals fall quickly).
+  // Solving runs in a Worker (see solveAsync), so the page stays responsive
+  // and the "解ける問題をさがしています…" banner actually animates.
+  const started = Date.now();
+  let deck, sol;
+  do {
+    deck = newDeck();
+    sol = await solveAsync(buildState(deck), 700, 50000);
+  } while (!sol && Date.now() - started < 6000);
+  boardSolvable = !!sol;
+  initialDeck = deck.map(c => ({ suit:c.suit, rank:c.rank }));
+  initialSolution = sol;
+  state = buildState(deck);
+  history = []; moves = 0; picked = null;
+  render();
+}
+
+/* ---------- binary min-heap ---------- */
+function MinHeap(){ this.a=[]; }
+MinHeap.prototype.push=function(n){const a=this.a;a.push(n);let i=a.length-1;while(i>0){const p=(i-1)>>1;if(a[p].f<=a[i].f)break;const t=a[p];a[p]=a[i];a[i]=t;i=p;}};
+MinHeap.prototype.pop=function(){const a=this.a;const top=a[0];const last=a.pop();if(a.length){a[0]=last;let i=0;const n=a.length;for(;;){let l=2*i+1,r=l+1,m=i;if(l<n&&a[l].f<a[m].f)m=l;if(r<n&&a[r].f<a[m].f)m=r;if(m===i)break;const t=a[m];a[m]=a[i];a[i]=t;i=m;}}return top;};
+MinHeap.prototype.size=function(){return this.a.length;};
+
+/* ---------- best-first solver ---------- */
+function solveBoard(startState, timeCap, nodeCap){
+  timeCap = timeCap || 3000; nodeCap = nodeCap || 120000;
+  const seen = new Map(); let nodes = 0; const T0 = Date.now();
+  function clone(s){ return { tableau:s.tableau.map(c=>c.slice()), cells:s.cells.slice(),
+    foundations:{S:s.foundations.S.slice(),H:s.foundations.H.slice(),D:s.foundations.D.slice(),C:s.foundations.C.slice()} }; }
+  function key(s){ const t=s.tableau.map(col=>col.map(c=>c.suit+c.rank).join(',')).sort().join('|');
+    const c=s.cells.map(x=>x?x.suit+x.rank:'.').sort().join(','); const f=SUITS.map(su=>s.foundations[su].length).join(','); return t+'#'+c+'#'+f; }
+  function won(s){ return SUITS.every(su=>s.foundations[su].length===13); }
+  function foundOk(s,card){ return card.rank===s.foundations[card.suit].length+1; }
+  function safeAuto(s,card){ if(card.rank<=2)return true; const o1=isRed(card.suit)?'S':'H',o2=isRed(card.suit)?'C':'D';
+    return card.rank<=Math.min(s.foundations[o1].length,s.foundations[o2].length)+1; }
+  function autoCollect(s){ const done=[]; let go=true; while(go){ go=false;
+    for(let i=0;i<8;i++){const col=s.tableau[i];if(col.length){const c=col[col.length-1];if(foundOk(s,c)&&safeAuto(s,c)){s.foundations[c.suit].push(col.pop());done.push({from:{type:'tableau',index:i,pos:col.length},dest:{type:'foundation',index:SUITS.indexOf(c.suit)}});go=true;}}}
+    for(let i=0;i<4;i++){const c=s.cells[i];if(c&&foundOk(s,c)&&safeAuto(s,c)){s.foundations[c.suit].push(c);s.cells[i]=null;done.push({from:{type:'cell',index:i,pos:0},dest:{type:'foundation',index:SUITS.indexOf(c.suit)}});go=true;}} }
+    return done; }
+  function genMoves(s){ const list=[];
+    for(let i=0;i<8;i++){const col=s.tableau[i];if(col.length){const c=col[col.length-1];if(foundOk(s,c))list.push({from:{type:'tableau',index:i,pos:col.length-1},dest:{type:'foundation',index:SUITS.indexOf(c.suit)}});}}
+    for(let i=0;i<4;i++){const c=s.cells[i];if(c&&foundOk(s,c))list.push({from:{type:'cell',index:i,pos:0},dest:{type:'foundation',index:SUITS.indexOf(c.suit)}});}
+    for(let i=0;i<8;i++){const col=s.tableau[i];if(!col.length)continue;const c=col[col.length-1];
+      for(let j=0;j<8;j++){if(i===j)continue;const dc=s.tableau[j];
+        if(!dc.length){ if(col.length>1) list.push({from:{type:'tableau',index:i,pos:col.length-1},dest:{type:'tableau',index:j}}); }
+        else{const t=dc[dc.length-1];if(isRed(c.suit)!==isRed(t.suit)&&c.rank===t.rank-1)list.push({from:{type:'tableau',index:i,pos:col.length-1},dest:{type:'tableau',index:j}});}}}
+    for(let i=0;i<4;i++){const c=s.cells[i];if(!c)continue;
+      for(let j=0;j<8;j++){const dc=s.tableau[j];
+        if(!dc.length){list.push({from:{type:'cell',index:i,pos:0},dest:{type:'tableau',index:j}});}
+        else{const t=dc[dc.length-1];if(isRed(c.suit)!==isRed(t.suit)&&c.rank===t.rank-1)list.push({from:{type:'cell',index:i,pos:0},dest:{type:'tableau',index:j}});}}}
+    const free=s.cells.indexOf(null);
+    if(free>=0){for(let i=0;i<8;i++){const col=s.tableau[i];if(col.length)list.push({from:{type:'tableau',index:i,pos:col.length-1},dest:{type:'cell',index:free}});}}
+    return list; }
+  function apply(s,m){ const f=m.from,d=m.dest; let card;
+    if(f.type==='tableau')card=s.tableau[f.index].pop(); else if(f.type==='cell'){card=s.cells[f.index];s.cells[f.index]=null;}
+    if(d.type==='foundation')s.foundations[card.suit].push(card); else if(d.type==='cell')s.cells[d.index]=card; else s.tableau[d.index].push(card); }
+  function heur(s){ let h=(52-SUITS.reduce((a,su)=>a+s.foundations[su].length,0))*3; h+=s.cells.filter(x=>x).length;
+    for(const col of s.tableau){for(let k=0;k<col.length-1;k++){const a=col[k],b=col[k+1];if(!(isRed(a.suit)!==isRed(b.suit)&&a.rank===b.rank+1))h+=1;}} return h; }
+  const start=clone(startState);
+  const preAuto=autoCollect(start);
+  const open=new MinHeap();
+  open.push({ s:start, g:0, f:heur(start), path:preAuto.slice() });
+  seen.set(key(start),0);
+  while(open.size()){
+    if(nodes++>nodeCap || Date.now()-T0>timeCap) return null;
+    const cur=open.pop();
+    if(won(cur.s)) return cur.path;
+    for(const m of genMoves(cur.s)){
+      const ns=clone(cur.s); apply(ns,m);
+      const auto=autoCollect(ns);
+      const k=key(ns); const g=cur.g+1;
+      const prev=seen.get(k);
+      if(prev!==undefined && prev<=g) continue;
+      seen.set(k,g);
+      open.push({ s:ns, g, f:heur(ns)+g*0.1, path:cur.path.concat([m],auto) });
+    }
+  }
+  return null;
+}
+
+/* ---------- solver worker (keeps the UI responsive) ----------
+   The solver is heavy, so we run it in a Web Worker built at runtime from the
+   exact same source used on the main thread (via .toString()), so there is no
+   duplicated solver to keep in sync. If a Worker can't be created (e.g. some
+   file:// or CSP setups), everything transparently falls back to the main
+   thread and the game still works — just with the old blocking behaviour. */
+let solverWorker = null;
+let solverJobId = 0;
+const solverJobs = new Map();
+function buildSolverWorker(){
+  try{
+    const workerSrc = `
+      const SUITS = ${JSON.stringify(SUITS)};
+      const isRed = ${isRed.toString()};
+      ${MinHeap.toString()}
+      MinHeap.prototype.push=${MinHeap.prototype.push.toString()};
+      MinHeap.prototype.pop=${MinHeap.prototype.pop.toString()};
+      MinHeap.prototype.size=${MinHeap.prototype.size.toString()};
+      const solveBoard = ${solveBoard.toString()};
+      self.onmessage = function(e){
+        const { id, board, timeCap, nodeCap } = e.data;
+        let sol = null;
+        try { sol = solveBoard(board, timeCap, nodeCap); } catch(err) { sol = null; }
+        self.postMessage({ id, sol });
+      };
+    `;
+    const blob = new Blob([workerSrc], { type:'application/javascript' });
+    const url = URL.createObjectURL(blob);
+    const w = new Worker(url);
+    w.onmessage = (e)=>{
+      const { id, sol } = e.data;
+      const job = solverJobs.get(id);
+      if(job){ solverJobs.delete(id); job.resolve(sol); }
+    };
+    w.onerror = ()=>{ /* fall back to main-thread solving on any worker error */
+      solverWorker = null;
+      solverJobs.forEach(job=>job.resolve(undefined));
+      solverJobs.clear();
+    };
+    return w;
+  }catch(e){
+    return null;
+  }
+}
+/* Solve asynchronously. Resolves with a move list, or null if unsolved.
+   Never blocks the main thread when a Worker is available. */
+function solveAsync(board, timeCap, nodeCap){
+  if(!solverWorker) solverWorker = buildSolverWorker();
+  if(solverWorker){
+    return new Promise(resolve=>{
+      const id = ++solverJobId;
+      solverJobs.set(id, { resolve });
+      solverWorker.postMessage({ id, board, timeCap, nodeCap });
+    }).then(sol=>{
+      // undefined signals a worker failure mid-flight -> retry on main thread
+      if(sol===undefined) return solveBoard(board, timeCap, nodeCap);
+      return sol;
+    });
+  }
+  // no worker: solve on the main thread (original blocking behaviour)
+  return Promise.resolve(solveBoard(board, timeCap, nodeCap));
+}
+
+/* ---------- game rules ---------- */
+function canStackTableau(card, onto) { return isRed(card.suit) !== isRed(onto.suit) && card.rank === onto.rank - 1; }
+function canPlayFoundation(card) { return card.rank === state.foundations[card.suit].length + 1; }
+/* FIX #1: correct multi-card move limit.
+   Standard rule: (freeCells+1) * 2^(emptyColumns).
+   When the destination is itself an empty column, that column can't be used
+   as an intermediate, so exclude it from the empty-column count. */
+function maxMove(destEmpty) {
+  const free = state.cells.filter(c=>c===null).length;
+  let emptyCols = state.tableau.filter(t=>t.length===0).length;
+  if (destEmpty) emptyCols = Math.max(0, emptyCols - 1);
+  return (free + 1) * Math.pow(2, emptyCols);
+}
+function isValidSequence(cards){ for(let i=0;i<cards.length-1;i++) if(!canStackTableau(cards[i+1],cards[i])) return false; return true; }
+function snapshot(){ history.push(JSON.stringify(state)); if(history.length>300) history.shift(); }
+function undo(){ if(!history.length) return; state=JSON.parse(history.pop()); moves=Math.max(0,moves-1); picked=null; render(); }
+function getCards(from){
+  if(from.type==='tableau') return state.tableau[from.index].slice(from.pos);
+  if(from.type==='cell') return state.cells[from.index]?[state.cells[from.index]]:[];
+  return [];
+}
+function removeFrom(from){
+  if(from.type==='tableau') state.tableau[from.index].splice(from.pos);
+  else if(from.type==='cell') state.cells[from.index]=null;
+}
+function tryMove(from, dest){
+  const cards = getCards(from);
+  if(!cards.length) return false;
+  if(dest.type==='foundation'){
+    // the tapped/dropped foundation slot must be the one for this card's suit
+    if(cards.length!==1||SUITS[dest.index]!==cards[0].suit||!canPlayFoundation(cards[0])) return false;
+    snapshot(); removeFrom(from); state.foundations[cards[0].suit].push(cards[0]); done(); return true;
+  }
+  if(dest.type==='cell'){
+    if(cards.length!==1||state.cells[dest.index]!==null) return false;
+    snapshot(); removeFrom(from); state.cells[dest.index]=cards[0]; done(); return true;
+  }
+  if(dest.type==='tableau'){
+    const col=state.tableau[dest.index]; const empty=col.length===0;
+    if(!isValidSequence(cards)) return false;
+    if(!empty && !canStackTableau(cards[0], col[col.length-1])) return false;
+    if(cards.length>maxMove(empty)) return false;
+    snapshot(); removeFrom(from); col.push(...cards); done(); return true;
+  }
+  return false;
+}
+function done(){ moves++; picked=null; render(); if(SUITS.every(s=>state.foundations[s].length===13)) showWin(); }
+function autoFoundation(from){
+  const cards=getCards(from);
+  if(cards.length!==1||!canPlayFoundation(cards[0])) return false;
+  return tryMove(from,{type:'foundation',index:SUITS.indexOf(cards[0].suit)});
+}
+
+/* ---------- tap interaction ---------- */
+function onTap(from){
+  if(autoplaying) return;
+  clearHint();
+  if(!picked){
+    const cards=getCards(from);
+    if(!cards.length) return;
+    if(from.type==='foundation') return;
+    if(from.type==='tableau' && !isValidSequence(cards)) { flashBanner('ここからは色ちがい・大きい順にならんだ札だけ動かせます'); return; }
+    picked=from; render(); return;
+  }
+  if(from.type==='tableau'||from.type==='cell'||from.type==='foundation'){
+    if(from.type===picked.type && from.index===picked.index){
+      if(!autoFoundation(picked)){ picked=null; render(); }
+      return;
+    }
+    const dest={type:from.type,index:from.index};
+    if(!tryMove(picked,dest)){
+      const cards=getCards(from);
+      if(cards.length && from.type!=='foundation' && !(from.type==='tableau'&&!isValidSequence(cards))){ picked=from; render(); }
+      else { flashBanner('そこには置けません'); }
+    }
+  }
+}
+/* ---------- hint ---------- */
+function findHint(){
+  for(let i=0;i<8;i++){const col=state.tableau[i];if(col.length){const c=col[col.length-1];if(canPlayFoundation(c))return{from:{type:'tableau',index:i,pos:col.length-1}};}}
+  for(let i=0;i<4;i++){const c=state.cells[i];if(c&&canPlayFoundation(c))return{from:{type:'cell',index:i,pos:0}};}
+  for(let i=0;i<8;i++){const col=state.tableau[i];if(!col.length)continue;const c=col[col.length-1];
+    for(let j=0;j<8;j++){if(i===j)continue;const dc=state.tableau[j];if(dc.length&&canStackTableau(c,dc[dc.length-1]))return{from:{type:'tableau',index:i,pos:col.length-1}};}}
+  return null;
+}
+let hintTimer=null;
+function showHint(){
+  const h=findHint();
+  clearHint();
+  if(!h){ flashBanner('動かせる札が見つかりません。「ひとつ戻す」を試してください'); return; }
+  const el=cardElAt(h.from);
+  if(el){ el.classList.add('hintable'); hintTimer=setTimeout(clearHint,3000); }
+}
+function clearHint(){ document.querySelectorAll('.hintable').forEach(e=>e.classList.remove('hintable')); if(hintTimer){clearTimeout(hintTimer);hintTimer=null;} }
+function cardElAt(from){
+  return [...document.querySelectorAll('.card')].find(el=>{
+    const f=JSON.parse(el.dataset.from);
+    return f.type===from.type&&f.index===from.index&&(from.type!=='tableau'||f.pos===from.pos);
+  });
+}
+
+/* ---------- banner ---------- */
+const defaultBanner='カードを<b>タップ</b>して選び、置きたい場所を<b>もう一度タップ</b>します。';
+let bannerTimer=null;
+function flashBanner(msg){
+  const b=document.getElementById('banner'); b.innerHTML=msg;
+  if(bannerTimer)clearTimeout(bannerTimer);
+  bannerTimer=setTimeout(()=>{b.innerHTML=defaultBanner;},2600);
+}
+
+/* ---------- render ---------- */
+const board=document.getElementById('board');
+const topRow=document.querySelector('.top-row');
+/* FIX #4: only recompute layout when inputs actually change (card depth or viewport). */
+let lastLayoutKey='';
+function layout(force){
+  let maxDepth=7;
+  if(typeof state!=='undefined' && state && state.tableau){
+    for(const col of state.tableau) maxDepth=Math.max(maxDepth, col.length);
+  }
+  const layoutKey=maxDepth+'x'+window.innerWidth+'x'+window.innerHeight;
+  if(!force && layoutKey===lastLayoutKey) return;
+  lastLayoutKey=layoutKey;
+
+  const appEl=document.getElementById('app');
+  const cs=getComputedStyle(appEl);
+  const padX=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);
+  const appW=Math.min(appEl.clientWidth, 1200) - padX;
+  // mirror CSS `gap: clamp(4px, 1.2vw, 14px)` exactly (1.2vw = innerWidth*0.012)
+  const gap=Math.max(4, Math.min(14, window.innerWidth*0.012));
+  const cwByWidth=(appW - gap*7)/8;
+  const boardTop=board.getBoundingClientRect().top;
+  const availH=window.innerHeight - boardTop - parseFloat(cs.paddingBottom) - 6;
+  let cw=cwByWidth;
+  let cardH=cw*1.4;
+  let stagger=cw*0.30;
+  const floorK=0.16;
+  if(cardH + (maxDepth-1)*stagger > availH){
+    const reqStagger=(availH - cardH)/(maxDepth-1);
+    if(reqStagger >= cw*floorK){
+      stagger=Math.max(cw*floorK, reqStagger);
+    } else {
+      cw=availH/(1.4 + (maxDepth-1)*floorK);
+      cw=Math.min(cw, cwByWidth);
+      stagger=cw*floorK;
+    }
+  }
+  cw=Math.max(38, Math.floor(cw));
+  stagger=Math.max(13, Math.round(stagger));
+  document.documentElement.style.setProperty('--cw', cw+'px');
+  document.documentElement.style.setProperty('--stagger', stagger+'px');
+}
+window.addEventListener('resize', ()=>{ layout(true); });
+
+const PIP_LAYOUT = {
+  2:  [[2,1],[2,9]],
+  3:  [[2,1],[2,5],[2,9]],
+  4:  [[1,1],[3,1],[1,9],[3,9]],
+  5:  [[1,1],[3,1],[2,5],[1,9],[3,9]],
+  6:  [[1,1],[3,1],[1,5],[3,5],[1,9],[3,9]],
+  7:  [[1,1],[3,1],[2,3],[1,5],[3,5],[1,9],[3,9]],
+  8:  [[1,1],[3,1],[2,3],[1,5],[3,5],[2,7],[1,9],[3,9]],
+  9:  [[1,1],[3,1],[1,3],[3,3],[2,5],[1,7],[3,7],[1,9],[3,9]],
+  10: [[1,1],[3,1],[2,2],[1,3],[3,3],[1,7],[3,7],[2,8],[1,9],[3,9]],
+};
+function makeCard(card,from){
+  const el=document.createElement('div');
+  el.className='card '+(isRed(card.suit)?'red':'black')+(card.rank===9?' rank9':'')+(card.rank===10?' rank10':'');
+  el.dataset.from=JSON.stringify(from);
+  const sym=SUIT_CHAR[card.suit], rk=RANK_CHAR[card.rank];
+  const corner = side =>
+    `<div class="corner ${side}"><span class="crank">${rk}</span><span class="csuit">${sym}</span></div>`;
+  let center;
+  if(card.rank===1){
+    center=`<div class="big-center">${sym}</div>`;
+  } else if(card.rank>=11){
+    center=`<div class="face-letter">${rk}</div>`;
+  } else {
+    const cells=PIP_LAYOUT[card.rank].map(([col,row])=>{
+      const flip = row>5 ? ' flip' : '';
+      return `<span class="p${flip}" style="grid-column:${col};grid-row:${row};">${sym}</span>`;
+    }).join('');
+    center=`<div class="pips">${cells}</div>`;
+  }
+  el.innerHTML = corner('tl') + center + corner('br');
+  el.addEventListener('pointerdown',(e)=>onPointerDown(e,from,el));
+  return el;
+}
+function isPicked(from){ return picked && picked.type===from.type && picked.index===from.index && (from.type!=='tableau'||from.pos>=picked.pos); }
+
+/* ---------- drag & tap ---------- */
+let drag=null;
+const DRAG_THRESHOLD=8;
+function onPointerDown(e,from,el){
+  if(autoplaying) return;
+  e.stopPropagation();
+  if(e.button!==undefined && e.button!==0) return;
+  clearHint();
+  const cards=getCards(from);
+  const grabbable = from.type!=='foundation' && cards.length>0 &&
+    !(from.type==='tableau' && !isValidSequence(cards));
+  drag={ from, el, startX:e.clientX, startY:e.clientY, moved:false, grabbable, els:[] };
+  if(grabbable){
+    const pile=el.closest('.pile');
+    drag.els=[...pile.querySelectorAll('.card')].filter(c=>{
+      const f=JSON.parse(c.dataset.from);
+      return f.type===from.type && f.index===from.index && (from.type!=='tableau'||f.pos>=from.pos);
+    });
+  }
+  window.addEventListener('pointermove',onPointerMove);
+  window.addEventListener('pointerup',onPointerUp);
+}
+function onPointerMove(e){
+  if(!drag) return;
+  const dx=e.clientX-drag.startX, dy=e.clientY-drag.startY;
+  if(!drag.moved && Math.hypot(dx,dy)>DRAG_THRESHOLD){
+    drag.moved=true;
+    if(drag.grabbable){
+      picked=drag.from;
+      drag.els.forEach(c=>c.classList.add('dragging'));
+    }
+  }
+  if(drag.moved && drag.grabbable){
+    drag.els.forEach(c=>{ c.style.transform=`translate(${dx}px,${dy}px)`; });
+    highlightUnder(e.clientX,e.clientY);
+  }
+}
+function liveDragEls(){ return drag ? drag.els : []; }
+function highlightUnder(x,y){
+  document.querySelectorAll('.pile.target-ok').forEach(p=>p.classList.remove('target-ok'));
+  const pile=pileUnder(x,y);
+  if(pile){
+    const dest={type:pile.dataset.type,index:+pile.dataset.index};
+    if(picked && wouldAccept(picked,dest)) pile.classList.add('target-ok');
+  }
+}
+function pileUnder(x,y){
+  for(const el of document.elementsFromPoint(x,y)){
+    const p=el.closest && el.closest('.pile');
+    if(p) return p;
+  }
+  return null;
+}
+function onPointerUp(e){
+  window.removeEventListener('pointermove',onPointerMove);
+  window.removeEventListener('pointerup',onPointerUp);
+  if(!drag) return;
+  const d=drag; drag=null;
+  liveDragEls().forEach(c=>{ c.style.transform=''; c.classList.remove('dragging'); });
+  if(!d.moved){
+    onTap(d.from);
+    return;
+  }
+  const pile=pileUnder(e.clientX,e.clientY);
+  if(pile){
+    const dest={type:pile.dataset.type,index:+pile.dataset.index};
+    if(!tryMove(d.from,dest)){ picked=null; render(); flashBanner('そこには置けません'); }
+  } else {
+    picked=null; render();
+  }
+}
+function render(){
+  layout();
+  document.getElementById('moves').textContent='手数 '+moves;
+  topRow.querySelectorAll('.pile').forEach(p=>{
+    const type=p.dataset.type, idx=+p.dataset.index;
+    p.querySelectorAll('.card').forEach(c=>c.remove());
+    p.classList.remove('target-ok');
+    const slot=p.querySelector('.slot');
+    let card=null, from=null;
+    if(type==='cell'){card=state.cells[idx];from={type:'cell',index:idx,pos:0};}
+    else{const f=state.foundations[SUITS[idx]];card=f[f.length-1];from={type:'foundation',index:idx,pos:f.length-1};}
+    slot.style.visibility=card?'hidden':'visible';
+    if(card){const el=makeCard(card,from);if(isPicked(from))el.classList.add('picked');p.appendChild(el);}
+    if(picked && wouldAccept(picked,{type,index:idx})) p.classList.add('target-ok');
+  });
+  board.innerHTML='';
+  state.tableau.forEach((col,i)=>{
+    const pile=document.createElement('div');
+    pile.className='pile tableau'; pile.dataset.type='tableau'; pile.dataset.index=i;
+    const slot=document.createElement('div'); slot.className='slot'; pile.appendChild(slot);
+    col.forEach((card,pos)=>{
+      const el=makeCard(card,{type:'tableau',index:i,pos});
+      el.style.top=`calc(${pos} * var(--stagger))`;
+      if(pos < col.length-1) el.classList.add('covered');
+      if(isPicked({type:'tableau',index:i,pos}))el.classList.add('picked');
+      pile.appendChild(el);
+    });
+    slot.style.visibility=col.length?'hidden':'visible';
+    if(picked && wouldAccept(picked,{type:'tableau',index:i})) pile.classList.add('target-ok');
+    board.appendChild(pile);
+  });
+}
+function wouldAccept(from,dest){
+  const cards=getCards(from);
+  if(!cards.length) return false;
+  if(dest.type==='foundation') return cards.length===1&&SUITS[dest.index]===cards[0].suit&&canPlayFoundation(cards[0]);
+  if(dest.type==='cell') return cards.length===1&&state.cells[dest.index]===null;
+  if(dest.type==='tableau'){
+    const col=state.tableau[dest.index]; const empty=col.length===0;
+    if(!isValidSequence(cards)) return false;
+    if(cards.length>maxMove(empty)) return false;
+    return empty||canStackTableau(cards[0],col[col.length-1]);
+  }
+  return false;
+}
+/* attach pile-background handler once, via delegation on the two containers */
+function wirePileBackgrounds(){
+  [topRow, board].forEach(container=>{
+    container.addEventListener('pointerdown',(e)=>{
+      const pileEl=e.target.closest('.pile');
+      if(!pileEl) return;
+      if(e.target.closest('.card')) return; // cards handle themselves
+      e.stopPropagation();
+      const dest={type:pileEl.dataset.type,index:+pileEl.dataset.index};
+      clearHint();
+      if(picked){ if(!tryMove(picked,dest)) flashBanner('そこには置けません'); }
+    });
+  });
+}
+
+/* ---------- timer ---------- */
+function fmtTime(sec){
+  const m=Math.floor(sec/60), s=sec%60;
+  return m+':'+String(s).padStart(2,'0');
+}
+function startTimer(){
+  stopTimer();
+  startTime=Date.now(); elapsed=0; gameActive=true;
+  document.getElementById('timer').textContent='時間 0:00';
+  timerInterval=setInterval(()=>{
+    elapsed=Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('timer').textContent='時間 '+fmtTime(elapsed);
+  },1000);
+}
+function stopTimer(){ if(timerInterval){clearInterval(timerInterval);timerInterval=null;} }
+
+/* ---------- high scores ---------- */
+function loadScores(){
+  try{ const raw=localStorage.getItem(HS_KEY); return raw?JSON.parse(raw):{history:[]}; }
+  catch(e){ return {history:[]}; }
+}
+function saveScores(data){
+  try{ localStorage.setItem(HS_KEY, JSON.stringify(data)); return true; }
+  catch(e){ return false; }
+}
+function recordWin(mv, sec){
+  const data=loadScores();
+  const entry={ moves:mv, seconds:sec, date:Date.now() };
+  data.history = data.history || [];
+  const prevBestMoves = data.history.reduce((m,e)=>Math.min(m,e.moves), Infinity);
+  const prevBestTime  = data.history.reduce((m,e)=>Math.min(m,e.seconds), Infinity);
+  data.history.unshift(entry);
+  if(data.history.length>20) data.history.length=20;
+  saveScores(data);
+  const msgs=[];
+  if(mv < prevBestMoves) msgs.push('最少手数を更新！');
+  if(sec < prevBestTime) msgs.push('最短時間を更新！');
+  return msgs.join(' ');
+}
+
+/* ---------- win ---------- */
+function showWin(){
+  stopTimer(); gameActive=false;
+  const sec=elapsed;
+  document.getElementById('win-detail').textContent=`${moves} 手 / ${fmtTime(sec)} であがりました。おみごと！`;
+  const rec=recordWin(moves, sec);
+  document.getElementById('win-record').textContent = rec ? '★ '+rec+' ★' : '';
+  document.getElementById('win').classList.add('show');
+}
+
+/* ---------- records modal ---------- */
+function fmtDate(ts){
+  const d=new Date(ts);
+  return `${d.getMonth()+1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function showRecords(){
+  const data=loadScores();
+  const hist=data.history||[];
+  const bestBox=document.getElementById('rec-best');
+  const list=document.getElementById('rec-list');
+  if(!hist.length){
+    bestBox.innerHTML='<div class="card-stat"><div class="lbl">まだ記録がありません</div></div>';
+    list.innerHTML='<div class="rec-empty">クリアすると記録が残ります</div>';
+  } else {
+    const bestMoves=Math.min(...hist.map(e=>e.moves));
+    const bestTime=Math.min(...hist.map(e=>e.seconds));
+    bestBox.innerHTML=
+      `<div class="card-stat"><div class="lbl">最少手数</div><div class="val">${bestMoves}手</div></div>`+
+      `<div class="card-stat"><div class="lbl">最短時間</div><div class="val">${fmtTime(bestTime)}</div></div>`;
+    list.innerHTML=hist.map(e=>
+      `<div class="rec-row"><span>${e.moves}手 / ${fmtTime(e.seconds)}</span><span class="when">${fmtDate(e.date)}</span></div>`
+    ).join('');
+  }
+  document.getElementById('records-modal').classList.add('show');
+}
+
+/* ---------- auto-play a solution (give up) ---------- */
+let autoplaying=false;
+function autoSolve(moveList){
+  autoplaying=true;
+  gameActive=false; stopTimer(); picked=null;
+  setControlsEnabled(false);
+  document.getElementById('banner').innerHTML='お手本を再生しています…';
+  let i=0;
+  const step=()=>{
+    if(i>=moveList.length){
+      autoplaying=false;
+      setControlsEnabled(true);
+      document.getElementById('banner').innerHTML='最後まで並びました。「新しく始める」で次の問題へ。';
+      return;
+    }
+    const m=moveList[i++];
+    const card=(m.from.type==='tableau')?state.tableau[m.from.index].pop():(()=>{const c=state.cells[m.from.index];state.cells[m.from.index]=null;return c;})();
+    if(m.dest.type==='foundation') state.foundations[card.suit].push(card);
+    else if(m.dest.type==='cell') state.cells[m.dest.index]=card;
+    else state.tableau[m.dest.index].push(card);
+    render();
+    setTimeout(step, 380);
+  };
+  step();
+}
+function setControlsEnabled(on){
+  ['undo','hint','records','new'].forEach(id=>{ const el=document.getElementById(id); if(el) el.disabled=!on; });
+}
+
+/* ---------- buttons ---------- */
+document.getElementById('undo').onclick=undo;
+document.getElementById('hint').onclick=showHint;
+document.getElementById('records').onclick=showRecords;
+document.getElementById('new').onclick=startNew;
+document.getElementById('win-new').onclick=()=>{document.getElementById('win').classList.remove('show');startNew();};
+document.getElementById('rec-close').onclick=()=>document.getElementById('records-modal').classList.remove('show');
+document.getElementById('rec-clear').onclick=()=>{
+  if(confirm('これまでの記録をすべて消します。よろしいですか？')){
+    saveScores({history:[]}); showRecords();
+  }
+};
+let dealing=false;
+async function startNew(){
+  if(dealing) return;              // ignore taps while a deal is being searched
+  dealing=true;
+  autoplaying=false;
+  stopTimer();
+  setControlsEnabled(false);       // solving happens off-thread; keep controls quiet meanwhile
+  const b=document.getElementById('banner');
+  b.innerHTML='解ける問題をさがしています…';
+  await new Promise(r=>setTimeout(r,20)); // let the banner paint first
+  await dealSolvable();            // runs in the Worker; UI stays responsive
+  b.innerHTML = defaultBanner;
+  setControlsEnabled(true);
+  startTimer();
+  dealing=false;
+}
+
+wirePileBackgrounds();
+layout(true);
+startNew();
+window.addEventListener('load', ()=>layout(true));
+</script>
+</body>
+</html>
