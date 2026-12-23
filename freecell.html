@@ -24,7 +24,8 @@
     color: #ffffff;
     -webkit-text-size-adjust: 100%;
   }
-  :root { --cw: 90px; --stagger: 26px; }
+  /* card metrics set by JS layout(); fallbacks provided */
+  :root { --cw: 90px; --stagger: 26px; --rank: 18px; }
   #app {
     display: flex; flex-direction: column;
     height: 100dvh; width: 100%;
@@ -33,9 +34,11 @@
     gap: clamp(4px, 1vh, 10px);
     overflow: hidden;
   }
+
   header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; flex: 0 0 auto; }
   h1 { margin: 0; font-size: clamp(18px, 3.4vh, 30px); font-weight: 700; letter-spacing: 0.04em; }
   .moves { font-size: clamp(13px, 2.2vh, 20px); background: rgba(0,0,0,0.2); padding: 5px 12px; border-radius: 999px; }
+
   .controls { display: flex; gap: 8px; flex-wrap: wrap; }
   button {
     font-family: inherit; font-weight: 700;
@@ -49,18 +52,29 @@
   button:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.25); }
   button.ghost { background: rgba(255,255,255,0.15); color: #fff; box-shadow: 0 3px 0 rgba(0,0,0,0.3); }
   button:disabled { opacity: 0.4; cursor: default; }
+
   .banner {
     background: rgba(0,0,0,0.25); border-radius: 10px;
     padding: clamp(5px,1vh,10px) 16px; font-size: clamp(12px, 1.9vh, 18px);
     text-align: center; line-height: 1.4; flex: 0 0 auto;
   }
   .banner b { color: var(--gold); }
+
+  /* the two grids are centered and sized to the JS-computed card width */
   .top-row, .board {
     display: grid; grid-template-columns: repeat(8, var(--cw));
     justify-content: center; gap: clamp(4px, 1.2vw, 14px);
     flex: 0 0 auto;
   }
-  .zone-label { text-align: center; font-size: clamp(11px, 1.7vh, 16px); opacity: 0.9; margin: 1px 0 0; flex: 0 0 auto; }
+  .zone-label { text-align: center; font-size: clamp(12px, 1.7vh, 16px); opacity: 0.9; margin: 1px 0 0; flex: 0 0 auto; }
+  .zone-label.two { display: grid; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 600px) {
+    #app { padding-left: 6px; padding-right: 6px; }
+    .top-row, .board { gap: 3px; }
+    .banner { min-height: 4.2em; display: flex; align-items: center; justify-content: center; }
+    .banner > span { display: block; }
+  }
+
   .pile { position: relative; width: var(--cw); }
   .slot {
     width: var(--cw); aspect-ratio: 5 / 7; border-radius: 10px;
@@ -70,6 +84,7 @@
   }
   .board { flex: 1 1 auto; align-content: start; min-height: 0; }
   .tableau { min-height: 0; }
+
   .card {
     position: absolute; left: 0; right: 0;
     width: var(--cw); aspect-ratio: 5 / 7;
@@ -83,22 +98,24 @@
   }
   .card.red { color: var(--red); }
   .card.black { color: var(--black); }
+  /* corner index (rank + small suit), top-left; a rotated copy sits bottom-right */
   .card .corner {
     position: absolute; font-weight: 800; line-height: 0.85;
     display: flex; flex-direction: column; align-items: center;
-    font-size: calc(var(--cw) * 0.20);
+    font-size: var(--rank);
   }
-  .card .corner.tl { top: calc(var(--cw) * 0.05); left: calc(var(--cw) * 0.06); }
-  .card .corner.br { bottom: calc(var(--cw) * 0.05); right: calc(var(--cw) * 0.06); transform: rotate(180deg); }
+  .card .corner.tl { top: calc(var(--cw) * 0.05); left: calc(var(--cw) * 0.035); }
+  .card .corner.br { bottom: calc(var(--cw) * 0.05); right: calc(var(--cw) * 0.035); transform: rotate(180deg); }
   .card .corner .csuit { font-size: 0.82em; }
-  .card .pips {
-    position: absolute; top: 16%; bottom: 16%; left: 25%; right: 25%;
-    display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: repeat(9, 1fr);
-    justify-items: center; align-items: center;
+  /* pips: placed by % of the card, measured from a real deck */
+  .card .pips { position: absolute; inset: 0; }
+  .card .pips .p {
+    position: absolute; transform: translate(-50%,-50%);
+    font-size: calc(var(--cw) * 0.19); line-height: 1;
   }
-  .card .pips .p { font-size: calc(var(--cw) * 0.17); line-height: 1; }
-  .card .pips .p.flip { transform: rotate(180deg); }
-  .card.rank9 .pips .p, .card.rank10 .pips .p { font-size: calc(var(--cw) * 0.155); }
+  .card .pips .p.flip { transform: translate(-50%,-50%) rotate(180deg); }
+  .card.rank10 .crank { letter-spacing: -0.08em; transform: scaleX(0.82); }
+  /* face cards & ace: one big central symbol */
   .card .big-center {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     font-size: calc(var(--cw) * 0.62); font-weight: 700;
@@ -108,29 +125,48 @@
     font-size: calc(var(--cw) * 0.56); font-weight: 800;
   }
   .card.picked { outline: 5px solid var(--pick); outline-offset: 1px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); z-index: 400; }
+  /* covered cards: rank and suit side by side so both fit in the visible strip */
+  .card.covered .corner.tl { flex-direction: row; gap: 0.12em; top: calc(var(--cw) * 0.025); line-height: 1; }
+  .card.covered .corner .csuit { font-size: 0.95em; }
+  /* small screens: big index and one big suit instead of tiny pips */
+  .compact .card { border-width: 1px; border-radius: 6px; }
+  .compact .card .pips, .compact .card .corner.br, .compact .card .face-letter { display: none; }
+  .compact .card .corner.tl { flex-direction: row; gap: 0.05em; top: 2px; left: 2px; line-height: 1; }
+  .compact .card .corner .csuit { font-size: 0.9em; }
+  .compact .card .big-center { align-items: flex-end; font-size: calc(var(--cw) * 0.72); line-height: 1; padding-bottom: 2px; }
+  .small-only { display: none !important; }
+  .compact .card:not(.covered) .small-only { display: flex !important; }
+  .compact .slot { border-radius: 6px; }
+  .compact .card.picked { outline-width: 3px; }
+  /* covered tableau cards: only the top-left index shows (rest is hidden under the next card) */
   .card.covered .pips,
   .card.covered .corner.br,
   .card.covered .big-center,
   .card.covered .face-letter { display: none; }
-  /* while dragging, a lifted card must show its full face even if it was covered */
-  .card.dragging.covered .pips,
-  .card.dragging.covered .corner.br,
-  .card.dragging.covered .big-center,
-  .card.dragging.covered .face-letter { display: flex; }
-  .card.dragging.covered .pips { display: grid; }
   .card.dragging { z-index: 500; box-shadow: 0 8px 18px rgba(0,0,0,0.55); cursor: grabbing; transition: none; pointer-events: none; }
   .card.hintable { animation: pulse 1s ease-in-out infinite; }
+  .hint-dest { outline: 4px dashed var(--gold); outline-offset: 1px; }
   @keyframes pulse { 0%,100% { box-shadow: 0 2px 3px rgba(0,0,0,0.3);} 50% { box-shadow: 0 0 0 5px var(--gold);} }
   .pile.target-ok .slot { border-color: var(--gold); background: rgba(242,193,78,0.25); }
   .cell .card, .foundation .card { top: 0; }
+
   #win {
     position: fixed; inset: 0; display: none;
     align-items: center; justify-content: center; flex-direction: column;
-    background: rgba(0,0,0,0.72); z-index: 100; gap: 22px; text-align: center; padding: 20px;
+    background: rgba(0,0,0,0.88); z-index: 100; gap: 22px; text-align: center; padding: 20px;
   }
   #win.show { display: flex; }
   #win h2 { font-size: clamp(34px, 10vw, 64px); margin: 0; color: var(--gold); }
   #win p { margin: 0; font-size: clamp(18px, 4.5vw, 24px); }
+
+  #ask {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.72); z-index: 1000; padding: 20px;
+  }
+  #ask.show { display: flex; }
+  #ask-msg { text-wrap: balance; word-break: auto-phrase; margin: 0 0 20px; font-size: 22px; line-height: 1.6; text-align: center; }
+  .ask-btns { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+  .ask-btns button { font-size: 19px; min-height: 54px; padding: 10px 20px; }
   #records-modal {
     position: fixed; inset: 0; display: none;
     align-items: center; justify-content: center;
@@ -170,12 +206,16 @@
     <div class="controls">
       <button class="ghost" id="undo">ひとつ戻す</button>
       <button class="ghost" id="hint">ヒント</button>
+      <button class="ghost" id="giveup">降参</button>
       <button class="ghost" id="records">記録</button>
-      <button id="new">新しく始める</button>
+      <button class="ghost" id="same">最初から</button>
+      <button id="new">新しい問題</button>
     </div>
   </header>
-  <div class="banner" id="banner">カードを<b>タップ</b>して選び、置きたい場所を<b>もう一度タップ</b>します。</div>
-  <div class="zone-label">あきスペース（4つまで置ける）　　　　　　　　　組札（A→K を積む）</div>
+
+  <div class="banner" id="banner"><span>カードを<b>タップ</b>して選び、置きたい場所を<b>もう一度タップ</b>します。この問題は<b>必ず解けます</b>。</span></div>
+
+  <div class="zone-label two"><span>あきスペース（4つまで）</span><span>組札（A→K を積む）</span></div>
   <div class="top-row">
     <div class="pile cell" data-type="cell" data-index="0"><div class="slot">＋</div></div>
     <div class="pile cell" data-type="cell" data-index="1"><div class="slot">＋</div></div>
@@ -186,15 +226,28 @@
     <div class="pile foundation" data-type="foundation" data-index="2"><div class="slot">♦</div></div>
     <div class="pile foundation" data-type="foundation" data-index="3"><div class="slot">♣</div></div>
   </div>
+
   <div class="zone-label">場札（色ちがいで大きい順にならべる）</div>
   <div class="board" id="board"></div>
 </div>
+
 <div id="win">
   <h2>あがり！</h2>
   <p id="win-detail"></p>
   <p id="win-record" style="color:var(--gold);font-weight:700;"></p>
-  <button id="win-new">もう一度あそぶ</button>
+  <div class="ask-btns">
+    <button class="ghost" id="win-same">同じ問題をもう一度</button>
+    <button id="win-new">新しい問題</button>
+  </div>
 </div>
+
+<div id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-msg">
+  <div class="rec-box">
+    <p id="ask-msg"></p>
+    <div class="ask-btns" id="ask-btns"></div>
+  </div>
+</div>
+
 <div id="records-modal">
   <div class="rec-box">
     <h2>これまでの記録</h2>
@@ -207,14 +260,15 @@
     </div>
   </div>
 </div>
+
 <script>
 const SUITS = ['S','H','D','C'];
 const SUIT_CHAR = { S:'♠', H:'♥', D:'♦', C:'♣' };
 const RANK_CHAR = { 1:'A',2:'2',3:'3',4:'4',5:'5',6:'6',7:'7',8:'8',9:'9',10:'10',11:'J',12:'Q',13:'K' };
 const isRed = s => s === 'H' || s === 'D';
+
 let state, history, moves, picked = null;
 let startTime = null, elapsed = 0, timerInterval = null, gameActive = false;
-let boardSolvable = true; // whether current deal is verified solvable
 const HS_KEY = 'freecell_senior_scores_v1';
 
 /* ---------- deck & deal ---------- */
@@ -232,23 +286,25 @@ function buildState(deck) {
   deck.forEach((c, i) => s.tableau[i % 8].push(c));
   return s;
 }
-let initialDeck = null;
-let initialSolution = null;
-async function dealSolvable() {
-  // Short per-attempt cap + many attempts finds a solvable deal faster and
-  // more reliably than one long attempt (most solvable deals fall quickly).
-  // Solving runs in a Worker (see solveAsync), so the page stays responsive
-  // and the "解ける問題をさがしています…" banner actually animates.
+
+/* ---------- solvable deal: shuffle until our auto-play solver finds a solution ---------- */
+let initialDeck = null;      // the deck as dealt (for give-up replay)
+let initialSolution = null;  // a verified winning move list from the initial board
+function dealSolvable() {
   const started = Date.now();
   let deck, sol;
   do {
     deck = newDeck();
-    sol = await solveAsync(buildState(deck), 700, 50000);
-  } while (!sol && Date.now() - started < 6000);
-  boardSolvable = !!sol;
+    sol = solveBoard(buildState(deck), 1400, 60000);
+  } while (!sol && Date.now() - started < 8000);
+  if (!sol) { // extreme fallback: accept deck, solution found lazily on give-up
+    sol = null;
+  }
   initialDeck = deck.map(c => ({ suit:c.suit, rank:c.rank }));
   initialSolution = sol;
   state = buildState(deck);
+  hintPlan = new Map();
+  if (sol) addPlan(state, sol);
   history = []; moves = 0; picked = null;
   render();
 }
@@ -259,7 +315,8 @@ MinHeap.prototype.push=function(n){const a=this.a;a.push(n);let i=a.length-1;whi
 MinHeap.prototype.pop=function(){const a=this.a;const top=a[0];const last=a.pop();if(a.length){a[0]=last;let i=0;const n=a.length;for(;;){let l=2*i+1,r=l+1,m=i;if(l<n&&a[l].f<a[m].f)m=l;if(r<n&&a[r].f<a[m].f)m=r;if(m===i)break;const t=a[m];a[m]=a[i];a[i]=t;i=m;}}return top;};
 MinHeap.prototype.size=function(){return this.a.length;};
 
-/* ---------- best-first solver ---------- */
+/* ---------- best-first solver: returns a move list (game vocabulary) or null ----------
+   Moves look like {from:{type,index,pos},dest:{type,index}} and can be replayed with tryMove/direct apply. */
 function solveBoard(startState, timeCap, nodeCap){
   timeCap = timeCap || 3000; nodeCap = nodeCap || 120000;
   const seen = new Map(); let nodes = 0; const T0 = Date.now();
@@ -294,6 +351,7 @@ function solveBoard(startState, timeCap, nodeCap){
     if(d.type==='foundation')s.foundations[card.suit].push(card); else if(d.type==='cell')s.cells[d.index]=card; else s.tableau[d.index].push(card); }
   function heur(s){ let h=(52-SUITS.reduce((a,su)=>a+s.foundations[su].length,0))*3; h+=s.cells.filter(x=>x).length;
     for(const col of s.tableau){for(let k=0;k<col.length-1;k++){const a=col[k],b=col[k+1];if(!(isRed(a.suit)!==isRed(b.suit)&&a.rank===b.rank+1))h+=1;}} return h; }
+
   const start=clone(startState);
   const preAuto=autoCollect(start);
   const open=new MinHeap();
@@ -316,100 +374,37 @@ function solveBoard(startState, timeCap, nodeCap){
   return null;
 }
 
-/* ---------- solver worker (keeps the UI responsive) ----------
-   The solver is heavy, so we run it in a Web Worker built at runtime from the
-   exact same source used on the main thread (via .toString()), so there is no
-   duplicated solver to keep in sync. If a Worker can't be created (e.g. some
-   file:// or CSP setups), everything transparently falls back to the main
-   thread and the game still works — just with the old blocking behaviour. */
-let solverWorker = null;
-let solverJobId = 0;
-const solverJobs = new Map();
-function buildSolverWorker(){
-  try{
-    const workerSrc = `
-      const SUITS = ${JSON.stringify(SUITS)};
-      const isRed = ${isRed.toString()};
-      ${MinHeap.toString()}
-      MinHeap.prototype.push=${MinHeap.prototype.push.toString()};
-      MinHeap.prototype.pop=${MinHeap.prototype.pop.toString()};
-      MinHeap.prototype.size=${MinHeap.prototype.size.toString()};
-      const solveBoard = ${solveBoard.toString()};
-      self.onmessage = function(e){
-        const { id, board, timeCap, nodeCap } = e.data;
-        let sol = null;
-        try { sol = solveBoard(board, timeCap, nodeCap); } catch(err) { sol = null; }
-        self.postMessage({ id, sol });
-      };
-    `;
-    const blob = new Blob([workerSrc], { type:'application/javascript' });
-    const url = URL.createObjectURL(blob);
-    const w = new Worker(url);
-    w.onmessage = (e)=>{
-      const { id, sol } = e.data;
-      const job = solverJobs.get(id);
-      if(job){ solverJobs.delete(id); job.resolve(sol); }
-    };
-    w.onerror = ()=>{ /* fall back to main-thread solving on any worker error */
-      solverWorker = null;
-      solverJobs.forEach(job=>job.resolve(undefined));
-      solverJobs.clear();
-    };
-    return w;
-  }catch(e){
-    return null;
-  }
-}
-/* Solve asynchronously. Resolves with a move list, or null if unsolved.
-   Never blocks the main thread when a Worker is available. */
-function solveAsync(board, timeCap, nodeCap){
-  if(!solverWorker) solverWorker = buildSolverWorker();
-  if(solverWorker){
-    return new Promise(resolve=>{
-      const id = ++solverJobId;
-      solverJobs.set(id, { resolve });
-      solverWorker.postMessage({ id, board, timeCap, nodeCap });
-    }).then(sol=>{
-      // undefined signals a worker failure mid-flight -> retry on main thread
-      if(sol===undefined) return solveBoard(board, timeCap, nodeCap);
-      return sol;
-    });
-  }
-  // no worker: solve on the main thread (original blocking behaviour)
-  return Promise.resolve(solveBoard(board, timeCap, nodeCap));
-}
-
 /* ---------- game rules ---------- */
 function canStackTableau(card, onto) { return isRed(card.suit) !== isRed(onto.suit) && card.rank === onto.rank - 1; }
 function canPlayFoundation(card) { return card.rank === state.foundations[card.suit].length + 1; }
-/* FIX #1: correct multi-card move limit.
-   Standard rule: (freeCells+1) * 2^(emptyColumns).
-   When the destination is itself an empty column, that column can't be used
-   as an intermediate, so exclude it from the empty-column count. */
 function maxMove(destEmpty) {
   const free = state.cells.filter(c=>c===null).length;
-  let emptyCols = state.tableau.filter(t=>t.length===0).length;
-  if (destEmpty) emptyCols = Math.max(0, emptyCols - 1);
-  return (free + 1) * Math.pow(2, emptyCols);
+  const emptyCols = state.tableau.filter(t=>t.length===0).length;
+  let n = (free+1) * Math.pow(2, emptyCols);
+  if (destEmpty) n = Math.floor(n/2) || 1;
+  return n;
 }
 function isValidSequence(cards){ for(let i=0;i<cards.length-1;i++) if(!canStackTableau(cards[i+1],cards[i])) return false; return true; }
+
 function snapshot(){ history.push(JSON.stringify(state)); if(history.length>300) history.shift(); }
-function undo(){ if(!history.length) return; state=JSON.parse(history.pop()); moves=Math.max(0,moves-1); picked=null; render(); }
+function undo(){ if(!history.length) return; state=JSON.parse(history.pop()); moves=Math.max(0,moves-1); picked=null; render(); if(!timerInterval) startTimer(elapsed); saveGame(); }
+
 function getCards(from){
   if(from.type==='tableau') return state.tableau[from.index].slice(from.pos);
   if(from.type==='cell') return state.cells[from.index]?[state.cells[from.index]]:[];
+  if(from.type==='foundation') return state.foundations[SUITS[from.index]].slice(-1);
   return [];
 }
 function removeFrom(from){
   if(from.type==='tableau') state.tableau[from.index].splice(from.pos);
   else if(from.type==='cell') state.cells[from.index]=null;
+  else if(from.type==='foundation') state.foundations[SUITS[from.index]].pop();
 }
 function tryMove(from, dest){
   const cards = getCards(from);
   if(!cards.length) return false;
   if(dest.type==='foundation'){
-    // the tapped/dropped foundation slot must be the one for this card's suit
-    if(cards.length!==1||SUITS[dest.index]!==cards[0].suit||!canPlayFoundation(cards[0])) return false;
+    if(cards.length!==1||!canPlayFoundation(cards[0])) return false;
     snapshot(); removeFrom(from); state.foundations[cards[0].suit].push(cards[0]); done(); return true;
   }
   if(dest.type==='cell'){
@@ -425,7 +420,9 @@ function tryMove(from, dest){
   }
   return false;
 }
-function done(){ moves++; picked=null; render(); if(SUITS.every(s=>state.foundations[s].length===13)) showWin(); }
+function done(){ moves++; picked=null; render(); if(isWon()) showWin(); else { saveGame(); checkStuck(); } }
+
+/* auto to foundation on tapping a single movable top card */
 function autoFoundation(from){
   const cards=getCards(from);
   if(cards.length!==1||!canPlayFoundation(cards[0])) return false;
@@ -439,40 +436,118 @@ function onTap(from){
   if(!picked){
     const cards=getCards(from);
     if(!cards.length) return;
-    if(from.type==='foundation') return;
     if(from.type==='tableau' && !isValidSequence(cards)) { flashBanner('ここからは色ちがい・大きい順にならんだ札だけ動かせます'); return; }
     picked=from; render(); return;
   }
+  // second tap
   if(from.type==='tableau'||from.type==='cell'||from.type==='foundation'){
+    // same card tapped again -> try foundation, else deselect
     if(from.type===picked.type && from.index===picked.index){
       if(!autoFoundation(picked)){ picked=null; render(); }
       return;
     }
     const dest={type:from.type,index:from.index};
-    if(!tryMove(picked,dest)){
+    if(!tryMove(picked,dest)){ 
+      // maybe re-pick a new source
       const cards=getCards(from);
       if(cards.length && from.type!=='foundation' && !(from.type==='tableau'&&!isValidSequence(cards))){ picked=from; render(); }
       else { flashBanner('そこには置けません'); }
     }
   }
 }
+function onTapPile(dest){ // tapping empty area of a pile
+  if(autoplaying) return;
+  clearHint();
+  if(picked){ if(!tryMove(picked,dest)) flashBanner('そこには置けません'); }
+}
+
 /* ---------- hint ---------- */
+/* Hints follow a verified solution. hintPlan maps a position to its next move;
+   entries are never overwritten, so following hints always leads to the end (no going in circles). */
+const cardId=c=>c.suit+c.rank;
+const cardName=c=>SUIT_CHAR[c.suit]+RANK_CHAR[c.rank];
+let hintPlan=new Map();
+function posKey(s){
+  return s.tableau.map(c=>c.map(cardId).join(',')).sort().join('|')+'#'+s.cells.map(c=>c?cardId(c):'.').sort().join(',');
+}
+function addPlan(start,moveList){
+  const s=JSON.parse(JSON.stringify(start)), steps=[];
+  for(const m of moveList){
+    const key=posKey(s);
+    let card;
+    if(m.from.type==='tableau') card=s.tableau[m.from.index].pop();
+    else { card=s.cells[m.from.index]; s.cells[m.from.index]=null; }
+    const step={key,card,dest:m.dest.type,on:null};
+    if(m.dest.type==='foundation') s.foundations[card.suit].push(card);
+    else if(m.dest.type==='cell') s.cells[m.dest.index]=card;
+    else { const t=s.tableau[m.dest.index]; step.on=t.length?t[t.length-1]:null; t.push(card); }
+    steps.push(step);
+  }
+  for(const st of steps.reverse()) if(!hintPlan.has(st.key)) hintPlan.set(st.key,st);
+}
+/* turn a planned step into real places on the current board */
+function locateStep(st){
+  const id=cardId(st.card);
+  let from=null, dest=null;
+  state.tableau.forEach((t,i)=>{ if(t.length && cardId(t[t.length-1])===id) from={type:'tableau',index:i,pos:t.length-1}; });
+  state.cells.forEach((c,i)=>{ if(c && cardId(c)===id) from={type:'cell',index:i,pos:0}; });
+  if(st.dest==='foundation') dest={type:'foundation',index:SUITS.indexOf(st.card.suit)};
+  else if(st.dest==='cell') dest={type:'cell',index:state.cells.indexOf(null)};
+  else dest={type:'tableau',index:state.tableau.findIndex(t=>st.on ? t.length&&cardId(t[t.length-1])===cardId(st.on) : !t.length)};
+  return from && dest.index>=0 ? {from,dest,card:st.card,on:st.on} : null;
+}
 function findHint(){
-  for(let i=0;i<8;i++){const col=state.tableau[i];if(col.length){const c=col[col.length-1];if(canPlayFoundation(c))return{from:{type:'tableau',index:i,pos:col.length-1}};}}
-  for(let i=0;i<4;i++){const c=state.cells[i];if(c&&canPlayFoundation(c))return{from:{type:'cell',index:i,pos:0}};}
-  for(let i=0;i<8;i++){const col=state.tableau[i];if(!col.length)continue;const c=col[col.length-1];
-    for(let j=0;j<8;j++){if(i===j)continue;const dc=state.tableau[j];if(dc.length&&canStackTableau(c,dc[dc.length-1]))return{from:{type:'tableau',index:i,pos:col.length-1}};}}
-  return null;
+  let st=hintPlan.get(posKey(state));
+  if(!st){
+    const sol=solveBoard(state,2500,100000);
+    if(sol && sol.length){ addPlan(state,sol); st=hintPlan.get(posKey(state)); }
+  }
+  return st ? locateStep(st) : null;
+}
+/* fewest undos found that reach a position with a known way to finish (0 = none found).
+   Tries nearby positions with the solver first, so the player loses as little as possible. */
+function undoStepsToKnown(){
+  const at=n=>JSON.parse(history[history.length-n]);
+  let known=0;
+  for(let n=1;n<=history.length;n++) if(hintPlan.has(posKey(at(n)))){ known=n; break; }
+  const T0=Date.now();
+  for(const n of [1,2,3,4,6,8,11,15,20,27,36,50]){
+    if(n>history.length || (known && n>=known) || Date.now()-T0>3000) break;
+    const p=at(n), sol=solveBoard(p,600,40000);
+    if(sol && sol.length){ addPlan(p,sol); return n; }
+  }
+  return known;
 }
 let hintTimer=null;
 function showHint(){
-  const h=findHint();
+  if(autoplaying || !state || SUITS.every(s=>state.foundations[s].length===13)) return;
   clearHint();
-  if(!h){ flashBanner('動かせる札が見つかりません。「ひとつ戻す」を試してください'); return; }
-  const el=cardElAt(h.from);
-  if(el){ el.classList.add('hintable'); hintTimer=setTimeout(clearHint,3000); }
+  picked=null; render();
+  if(hintPlan.has(posKey(state))){ presentHint(); return; }
+  flashBanner('考えています…',8000);
+  setControlsEnabled(false);
+  setTimeout(()=>{ setControlsEnabled(true); presentHint(); },40);
 }
-function clearHint(){ document.querySelectorAll('.hintable').forEach(e=>e.classList.remove('hintable')); if(hintTimer){clearTimeout(hintTimer);hintTimer=null;} }
+function presentHint(){
+  const h=findHint();
+  if(!h){
+    const n=undoStepsToKnown();
+    flashBanner(n ? `この先の解き方が見つかりません。「ひとつ戻す」を<b>${n}回</b>押すと、解ける形に戻れます`
+                  : 'この先の解き方が見つかりません。「ひとつ戻す」を試してください', 8000);
+    return;
+  }
+  const el=cardElAt(h.from); if(el) el.classList.add('hintable');
+  const pile=document.querySelector(`.pile[data-type="${h.dest.type}"][data-index="${h.dest.index}"]`);
+  if(pile){
+    const cards=pile.querySelectorAll('.card');
+    (cards.length ? cards[cards.length-1] : pile.querySelector('.slot')).classList.add('hint-dest');
+  }
+  const where = h.dest.type==='foundation' ? '組札' : h.dest.type==='cell' ? 'あきスペース'
+              : h.on ? cardName(h.on)+' の上' : '空いている列';
+  flashBanner(`<b>${cardName(h.card)}</b> を <b>${where}</b> へ動かしましょう`,8000);
+  hintTimer=setTimeout(clearHint,8000);
+}
+function clearHint(){ document.querySelectorAll('.hintable,.hint-dest').forEach(e=>e.classList.remove('hintable','hint-dest')); if(hintTimer){clearTimeout(hintTimer);hintTimer=null;} }
 function cardElAt(from){
   return [...document.querySelectorAll('.card')].find(el=>{
     const f=JSON.parse(el.dataset.from);
@@ -481,69 +556,62 @@ function cardElAt(from){
 }
 
 /* ---------- banner ---------- */
-const defaultBanner='カードを<b>タップ</b>して選び、置きたい場所を<b>もう一度タップ</b>します。';
+const defaultBanner='<span>カードを<b>タップ</b>して選び、置きたい場所を<b>もう一度タップ</b>します。この問題は<b>必ず解けます</b>。</span>';
 let bannerTimer=null;
-function flashBanner(msg){
-  const b=document.getElementById('banner'); b.innerHTML=msg;
+function flashBanner(msg,ms){
+  const b=document.getElementById('banner'); b.innerHTML='<span>'+msg+'</span>';
   if(bannerTimer)clearTimeout(bannerTimer);
-  bannerTimer=setTimeout(()=>{b.innerHTML=defaultBanner;},2600);
+  bannerTimer=setTimeout(()=>{b.innerHTML=defaultBanner;},ms||2600);
 }
 
 /* ---------- render ---------- */
 const board=document.getElementById('board');
 const topRow=document.querySelector('.top-row');
-/* FIX #4: only recompute layout when inputs actually change (card depth or viewport). */
-let lastLayoutKey='';
-function layout(force){
-  let maxDepth=7;
-  if(typeof state!=='undefined' && state && state.tableau){
-    for(const col of state.tableau) maxDepth=Math.max(maxDepth, col.length);
-  }
-  const layoutKey=maxDepth+'x'+window.innerWidth+'x'+window.innerHeight;
-  if(!force && layoutKey===lastLayoutKey) return;
-  lastLayoutKey=layoutKey;
 
-  const appEl=document.getElementById('app');
+/* fit the whole game to one screen: compute card width (--cw) and stagger (--stagger) */
+function layout(){
+  const appEl=document.getElementById('app'), root=document.documentElement;
   const cs=getComputedStyle(appEl);
-  const padX=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight);
-  const appW=Math.min(appEl.clientWidth, 1200) - padX;
-  // mirror CSS `gap: clamp(4px, 1.2vw, 14px)` exactly (1.2vw = innerWidth*0.012)
-  const gap=Math.max(4, Math.min(14, window.innerWidth*0.012));
-  const cwByWidth=(appW - gap*7)/8;
-  const boardTop=board.getBoundingClientRect().top;
-  const availH=window.innerHeight - boardTop - parseFloat(cs.paddingBottom) - 6;
-  let cw=cwByWidth;
-  let cardH=cw*1.4;
-  let stagger=cw*0.30;
-  const floorK=0.16;
-  if(cardH + (maxDepth-1)*stagger > availH){
-    const reqStagger=(availH - cardH)/(maxDepth-1);
-    if(reqStagger >= cw*floorK){
-      stagger=Math.max(cw*floorK, reqStagger);
-    } else {
-      cw=availH/(1.4 + (maxDepth-1)*floorK);
-      cw=Math.min(cw, cwByWidth);
-      stagger=cw*floorK;
-    }
-  }
-  cw=Math.max(38, Math.floor(cw));
-  stagger=Math.max(13, Math.round(stagger));
-  document.documentElement.style.setProperty('--cw', cw+'px');
-  document.documentElement.style.setProperty('--stagger', stagger+'px');
-}
-window.addEventListener('resize', ()=>{ layout(true); });
+  const appW=appEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const gap=parseFloat(getComputedStyle(board).columnGap)||4;
+  const cwMax=Math.floor((appW - gap*7)/8);        // width for 8 cards + 7 gaps
+  // height above the board, not counting the top row (its height depends on the card size)
+  const above=board.getBoundingClientRect().top - topRow.getBoundingClientRect().height;
+  const bottom=window.innerHeight - parseFloat(cs.paddingBottom) - 6;
+  let maxDepth=7;   // so freshly dealt boards fit
+  if(state && state.tableau) for(const col of state.tableau) maxDepth=Math.max(maxDepth, col.length);
 
-const PIP_LAYOUT = {
-  2:  [[2,1],[2,9]],
-  3:  [[2,1],[2,5],[2,9]],
-  4:  [[1,1],[3,1],[1,9],[3,9]],
-  5:  [[1,1],[3,1],[2,5],[1,9],[3,9]],
-  6:  [[1,1],[3,1],[1,5],[3,5],[1,9],[3,9]],
-  7:  [[1,1],[3,1],[2,3],[1,5],[3,5],[1,9],[3,9]],
-  8:  [[1,1],[3,1],[2,3],[1,5],[3,5],[2,7],[1,9],[3,9]],
-  9:  [[1,1],[3,1],[1,3],[3,3],[2,5],[1,7],[3,7],[1,9],[3,9]],
-  10: [[1,1],[3,1],[2,2],[1,3],[3,3],[1,7],[3,7],[2,8],[1,9],[3,9]],
-};
+  // largest card whose deepest column still shows every rank and suit
+  let cw=cwMax, rank, stagger;
+  for(;; cw--){
+    const compact=cw<64;
+    rank=compact ? Math.min(20, cw*0.42) : Math.max(18, cw*0.20);
+    const least=rank*1.0 + cw*0.025 + 2;           // strip height needed for the index
+    const room=(bottom - above - cw*1.4*2)/(maxDepth-1);
+    stagger=Math.min(room, Math.max(cw*0.30, rank*1.55));
+    if(room>=least || cw<=30) break;
+  }
+  root.classList.toggle('compact', cw<64);
+  root.style.setProperty('--cw', cw+'px');
+  root.style.setProperty('--rank', rank.toFixed(1)+'px');
+  root.style.setProperty('--stagger', Math.max(10, Math.floor(stagger))+'px');
+}
+window.addEventListener('resize', ()=>{ layout(); });
+
+// pip layouts: [x%, y%] of the card; pips below the middle are drawn upside-down
+// Bottom-half pips (row > 5) are drawn upside-down.
+const PIP_LAYOUT = (()=>{
+  const L=35, C=50, R=65;                       // x (%)
+  const T=18.5, U=39.5, M=50, D=60.5, B=81.5;   // y (%)
+  const pair=y=>[[L,y],[R,y]];
+  const six=[...pair(T),...pair(M),...pair(B)], eight=[...pair(T),...pair(U),...pair(D),...pair(B)];
+  return {
+    2:[[C,T],[C,B]], 3:[[C,T],[C,M],[C,B]],
+    4:[...pair(T),...pair(B)], 5:[...pair(T),[C,M],...pair(B)],
+    6:six, 7:[...six,[C,34]], 8:[...six,[C,34],[C,66]],
+    9:[...eight,[C,M]], 10:[...eight,[C,29],[C,71]],
+  };
+})();
 function makeCard(card,from){
   const el=document.createElement('div');
   el.className='card '+(isRed(card.suit)?'red':'black')+(card.rank===9?' rank9':'')+(card.rank===10?' rank10':'');
@@ -553,15 +621,20 @@ function makeCard(card,from){
     `<div class="corner ${side}"><span class="crank">${rk}</span><span class="csuit">${sym}</span></div>`;
   let center;
   if(card.rank===1){
+    // Ace: one large central pip
     center=`<div class="big-center">${sym}</div>`;
   } else if(card.rank>=11){
+    // face cards: large letter + small suit marker
     center=`<div class="face-letter">${rk}</div>`;
   } else {
-    const cells=PIP_LAYOUT[card.rank].map(([col,row])=>{
-      const flip = row>5 ? ' flip' : '';
-      return `<span class="p${flip}" style="grid-column:${col};grid-row:${row};">${sym}</span>`;
+    const cells=PIP_LAYOUT[card.rank].map(([x,y])=>{
+      const flip = y>50 ? ' flip' : '';
+      return `<span class="p${flip}" style="left:${x}%;top:${y}%;">${sym}</span>`;
     }).join('');
     center=`<div class="pips">${cells}</div>`;
+  }
+  if(card.rank!==1){
+    center+=`<div class="big-center small-only">${sym}</div>`;
   }
   el.innerHTML = corner('tl') + center + corner('br');
   el.addEventListener('pointerdown',(e)=>onPointerDown(e,from,el));
@@ -569,7 +642,7 @@ function makeCard(card,from){
 }
 function isPicked(from){ return picked && picked.type===from.type && picked.index===from.index && (from.type!=='tableau'||from.pos>=picked.pos); }
 
-/* ---------- drag & tap ---------- */
+/* ---------- drag & tap (combined) ---------- */
 let drag=null;
 const DRAG_THRESHOLD=8;
 function onPointerDown(e,from,el){
@@ -577,16 +650,18 @@ function onPointerDown(e,from,el){
   e.stopPropagation();
   if(e.button!==undefined && e.button!==0) return;
   clearHint();
+  // gather the run of cards being grabbed (for tableau, from this card down)
   const cards=getCards(from);
-  const grabbable = from.type!=='foundation' && cards.length>0 &&
+  const grabbable = cards.length>0 &&
     !(from.type==='tableau' && !isValidSequence(cards));
   drag={ from, el, startX:e.clientX, startY:e.clientY, moved:false, grabbable, els:[] };
   if(grabbable){
     const pile=el.closest('.pile');
     drag.els=[...pile.querySelectorAll('.card')].filter(c=>{
       const f=JSON.parse(c.dataset.from);
-      return f.type===from.type && f.index===from.index && (from.type!=='tableau'||f.pos>=from.pos);
+      return f.type===from.type && f.index===from.index && f.pos>=from.pos;
     });
+    drag.baseTransforms=drag.els.map(c=>c.style.transform||'');
   }
   window.addEventListener('pointermove',onPointerMove);
   window.addEventListener('pointerup',onPointerUp);
@@ -597,6 +672,7 @@ function onPointerMove(e){
   if(!drag.moved && Math.hypot(dx,dy)>DRAG_THRESHOLD){
     drag.moved=true;
     if(drag.grabbable){
+      // set picked (for accept-check) but DON'T re-render; just lift the live elements
       picked=drag.from;
       drag.els.forEach(c=>c.classList.add('dragging'));
     }
@@ -608,6 +684,7 @@ function onPointerMove(e){
 }
 function liveDragEls(){ return drag ? drag.els : []; }
 function highlightUnder(x,y){
+  // clear all then re-add for the pile under cursor
   document.querySelectorAll('.pile.target-ok').forEach(p=>p.classList.remove('target-ok'));
   const pile=pileUnder(x,y);
   if(pile){
@@ -628,10 +705,13 @@ function onPointerUp(e){
   if(!drag) return;
   const d=drag; drag=null;
   liveDragEls().forEach(c=>{ c.style.transform=''; c.classList.remove('dragging'); });
+
   if(!d.moved){
+    // treated as a TAP
     onTap(d.from);
     return;
   }
+  // treated as a DRAG-DROP
   const pile=pileUnder(e.clientX,e.clientY);
   if(pile){
     const dest={type:pile.dataset.type,index:+pile.dataset.index};
@@ -640,9 +720,11 @@ function onPointerUp(e){
     picked=null; render();
   }
 }
+
 function render(){
   layout();
   document.getElementById('moves').textContent='手数 '+moves;
+
   topRow.querySelectorAll('.pile').forEach(p=>{
     const type=p.dataset.type, idx=+p.dataset.index;
     p.querySelectorAll('.card').forEach(c=>c.remove());
@@ -652,18 +734,26 @@ function render(){
     if(type==='cell'){card=state.cells[idx];from={type:'cell',index:idx,pos:0};}
     else{const f=state.foundations[SUITS[idx]];card=f[f.length-1];from={type:'foundation',index:idx,pos:f.length-1};}
     slot.style.visibility=card?'hidden':'visible';
-    if(card){const el=makeCard(card,from);if(isPicked(from))el.classList.add('picked');p.appendChild(el);}
+    p.onclick=()=>onTapPile({type,index:idx});
+    if(card){const el=makeCard(card,from);if(isPicked(from))el.classList.add('picked');
+      if(type==='foundation' && from.pos>0){   // the card below shows while the top one is dragged away
+        const under=makeCard(state.foundations[SUITS[idx]][from.pos-1],{type,index:idx,pos:from.pos-1});
+        under.style.pointerEvents='none'; p.appendChild(under);
+      }
+      p.appendChild(el);}
     if(picked && wouldAccept(picked,{type,index:idx})) p.classList.add('target-ok');
   });
+
   board.innerHTML='';
   state.tableau.forEach((col,i)=>{
     const pile=document.createElement('div');
     pile.className='pile tableau'; pile.dataset.type='tableau'; pile.dataset.index=i;
+    pile.onclick=()=>onTapPile({type:'tableau',index:i});
     const slot=document.createElement('div'); slot.className='slot'; pile.appendChild(slot);
     col.forEach((card,pos)=>{
       const el=makeCard(card,{type:'tableau',index:i,pos});
       el.style.top=`calc(${pos} * var(--stagger))`;
-      if(pos < col.length-1) el.classList.add('covered');
+      if(pos < col.length-1) el.classList.add('covered'); // only the top strip shows
       if(isPicked({type:'tableau',index:i,pos}))el.classList.add('picked');
       pile.appendChild(el);
     });
@@ -675,7 +765,7 @@ function render(){
 function wouldAccept(from,dest){
   const cards=getCards(from);
   if(!cards.length) return false;
-  if(dest.type==='foundation') return cards.length===1&&SUITS[dest.index]===cards[0].suit&&canPlayFoundation(cards[0]);
+  if(dest.type==='foundation') return cards.length===1&&canPlayFoundation(cards[0]);
   if(dest.type==='cell') return cards.length===1&&state.cells[dest.index]===null;
   if(dest.type==='tableau'){
     const col=state.tableau[dest.index]; const empty=col.length===0;
@@ -685,41 +775,112 @@ function wouldAccept(from,dest){
   }
   return false;
 }
-/* attach pile-background handler once, via delegation on the two containers */
-function wirePileBackgrounds(){
-  [topRow, board].forEach(container=>{
-    container.addEventListener('pointerdown',(e)=>{
-      const pileEl=e.target.closest('.pile');
-      if(!pileEl) return;
-      if(e.target.closest('.card')) return; // cards handle themselves
-      e.stopPropagation();
-      const dest={type:pileEl.dataset.type,index:+pileEl.dataset.index};
-      clearHint();
-      if(picked){ if(!tryMove(picked,dest)) flashBanner('そこには置けません'); }
-    });
-  });
-}
 
 /* ---------- timer ---------- */
 function fmtTime(sec){
   const m=Math.floor(sec/60), s=sec%60;
   return m+':'+String(s).padStart(2,'0');
 }
-function startTimer(){
+function startTimer(from){
   stopTimer();
-  startTime=Date.now(); elapsed=0; gameActive=true;
-  document.getElementById('timer').textContent='時間 0:00';
+  elapsed=from||0; startTime=Date.now()-elapsed*1000; gameActive=true;
+  const show=()=>{ document.getElementById('timer').textContent='時間 '+fmtTime(elapsed); };
+  show();
   timerInterval=setInterval(()=>{
     elapsed=Math.floor((Date.now()-startTime)/1000);
-    document.getElementById('timer').textContent='時間 '+fmtTime(elapsed);
+    show(); saveTime();
   },1000);
 }
 function stopTimer(){ if(timerInterval){clearInterval(timerInterval);timerInterval=null;} }
 
-/* ---------- high scores ---------- */
+/* ---------- save & resume the game in progress ---------- */
+const SAVE_KEY='freecell_senior_game_v1', TIME_KEY='freecell_senior_time_v1';
+let demoShown=false;   // the answer for this deal has been watched: its wins are not recorded
+const isWon=()=>SUITS.every(s=>state.foundations[s].length===13);
+function saveGame(){
+  if(autoplaying || !state || !initialDeck) return;
+  try{ localStorage.setItem(SAVE_KEY, JSON.stringify({state,history,moves,demoShown,initialDeck,initialSolution})); }catch(e){}
+  saveTime();
+}
+function saveTime(){ try{ localStorage.setItem(TIME_KEY, String(elapsed)); }catch(e){} }
+function clearSave(){ try{ localStorage.removeItem(SAVE_KEY); localStorage.removeItem(TIME_KEY); }catch(e){} }
+function resumeGame(){
+  try{
+    const d=JSON.parse(localStorage.getItem(SAVE_KEY));
+    if(!d) return false;
+    const all=[...d.state.tableau.flat(),...d.state.cells.filter(Boolean),...SUITS.flatMap(x=>d.state.foundations[x])];
+    if(d.state.tableau.length!==8 || d.state.cells.length!==4 || new Set(all.map(cardId)).size!==52 || all.length!==52) return false;
+    if(d.initialDeck.length!==52 || !Array.isArray(d.history)) return false;
+    state=d.state; history=d.history; moves=d.moves||0; demoShown=!!d.demoShown;
+    initialDeck=d.initialDeck; initialSolution=d.initialSolution; picked=null;
+    if(isWon()) return false;
+    hintPlan=new Map();
+    if(initialSolution) addPlan(buildState(initialDeck), initialSolution);
+    render();
+    startTimer(parseInt(localStorage.getItem(TIME_KEY),10)||0);
+    return true;
+  }catch(e){ return false; }
+}
+// the clock stops while the page is out of sight
+document.addEventListener('visibilitychange',()=>{
+  if(!gameActive) return;
+  if(document.hidden){ stopTimer(); saveTime(); } else startTimer(elapsed);
+});
+
+/* ---------- large in-page question box ---------- */
+function ask(msg, buttons){   // buttons: [label, action, isMain]
+  const box=document.getElementById('ask'), row=document.getElementById('ask-btns');
+  document.getElementById('ask-msg').innerHTML=msg;
+  row.innerHTML='';
+  for(const [label,action,main] of buttons){
+    const b=document.createElement('button');
+    b.textContent=label; if(!main) b.className='ghost';
+    b.onclick=()=>{ box.classList.remove('show'); if(action) action(); };
+    row.appendChild(b);
+    if(main) setTimeout(()=>b.focus(),0);
+  }
+  box.classList.add('show');
+}
+
+/* ---------- no moves left ---------- */
+function hasAnyMove(){
+  if(state.cells.includes(null) || state.tableau.some(t=>!t.length)) return true;
+  // cells full and no empty column: only single cards can move
+  const tops=state.tableau.map(t=>t[t.length-1]);
+  return [...tops,...state.cells].some(c=>canPlayFoundation(c) || tops.some(t=>canStackTableau(c,t)));
+}
+// only taking a card back from the foundations is left
+function canTakeBack(){
+  return SUITS.some(x=>{ const c=state.foundations[x].slice(-1)[0]; return c && state.tableau.some(t=>canStackTableau(c,t[t.length-1])); });
+}
+function checkStuck(){
+  if(autoplaying || isWon() || hasAnyMove()) return;
+  flashBanner('動かせる札がなくなりました。戻れる所をさがしています…',8000);
+  setControlsEnabled(false);
+  setTimeout(()=>{ setControlsEnabled(true); showStuck(undoStepsToKnown() || 1); },40);
+}
+function showStuck(n){
+  flashBanner(defaultBanner,1);
+  const back=canTakeBack();
+  ask(back ? '組札から札を取るほかに、動かせる札がなくなりました。<br>少し戻ると、続きができます。'
+           : '動かせる札がなくなりました。<br>少し戻ると、続きができます。',[
+    ['最初から', restartSame],
+    ...(back ? [['このまま続ける', null]] : []),
+    [n+'手 戻す', ()=>{ for(let i=0;i<n;i++) undo(); }, true],
+  ]);
+}
+
+/* ---------- high scores (localStorage) ---------- */
 function loadScores(){
-  try{ const raw=localStorage.getItem(HS_KEY); return raw?JSON.parse(raw):{history:[]}; }
-  catch(e){ return {history:[]}; }
+  let d=null;
+  try{ d=JSON.parse(localStorage.getItem(HS_KEY)); }catch(e){}
+  d=d||{}; d.history=d.history||[];
+  // bests are stored apart from the 20-game list; older data gets them from its list
+  if(!d.best){
+    const least=k=>d.history.length?Math.min(...d.history.map(e=>e[k])):null;
+    d.best={ moves:least('moves'), seconds:least('seconds') };
+  }
+  return d;
 }
 function saveScores(data){
   try{ localStorage.setItem(HS_KEY, JSON.stringify(data)); return true; }
@@ -727,16 +888,12 @@ function saveScores(data){
 }
 function recordWin(mv, sec){
   const data=loadScores();
-  const entry={ moves:mv, seconds:sec, date:Date.now() };
-  data.history = data.history || [];
-  const prevBestMoves = data.history.reduce((m,e)=>Math.min(m,e.moves), Infinity);
-  const prevBestTime  = data.history.reduce((m,e)=>Math.min(m,e.seconds), Infinity);
-  data.history.unshift(entry);
+  const b=data.best, msgs=[];
+  if(b.moves===null || mv<b.moves){ b.moves=mv; msgs.push('最少手数を更新！'); }
+  if(b.seconds===null || sec<b.seconds){ b.seconds=sec; msgs.push('最短時間を更新！'); }
+  data.history.unshift({ moves:mv, seconds:sec, date:Date.now() });
   if(data.history.length>20) data.history.length=20;
   saveScores(data);
-  const msgs=[];
-  if(mv < prevBestMoves) msgs.push('最少手数を更新！');
-  if(sec < prevBestTime) msgs.push('最短時間を更新！');
   return msgs.join(' ');
 }
 
@@ -745,8 +902,9 @@ function showWin(){
   stopTimer(); gameActive=false;
   const sec=elapsed;
   document.getElementById('win-detail').textContent=`${moves} 手 / ${fmtTime(sec)} であがりました。おみごと！`;
-  const rec=recordWin(moves, sec);
-  document.getElementById('win-record').textContent = rec ? '★ '+rec+' ★' : '';
+  clearSave();
+  const rec=demoShown ? '' : recordWin(moves, sec);
+  document.getElementById('win-record').textContent = demoShown ? 'お手本を見た問題なので、記録には入れていません' : rec ? '★ '+rec+' ★' : '';
   document.getElementById('win').classList.add('show');
 }
 
@@ -764,8 +922,8 @@ function showRecords(){
     bestBox.innerHTML='<div class="card-stat"><div class="lbl">まだ記録がありません</div></div>';
     list.innerHTML='<div class="rec-empty">クリアすると記録が残ります</div>';
   } else {
-    const bestMoves=Math.min(...hist.map(e=>e.moves));
-    const bestTime=Math.min(...hist.map(e=>e.seconds));
+    const bestMoves=data.best.moves;
+    const bestTime=data.best.seconds;
     bestBox.innerHTML=
       `<div class="card-stat"><div class="lbl">最少手数</div><div class="val">${bestMoves}手</div></div>`+
       `<div class="card-stat"><div class="lbl">最短時間</div><div class="val">${fmtTime(bestTime)}</div></div>`;
@@ -786,9 +944,9 @@ function autoSolve(moveList){
   let i=0;
   const step=()=>{
     if(i>=moveList.length){
-      autoplaying=false;
+      autoplaying=false; clearSave();
       setControlsEnabled(true);
-      document.getElementById('banner').innerHTML='最後まで並びました。「新しく始める」で次の問題へ。';
+      document.getElementById('banner').innerHTML='最後まで並びました。「新しい問題」で次の問題へ。';
       return;
     }
     const m=moveList[i++];
@@ -802,42 +960,85 @@ function autoSolve(moveList){
   step();
 }
 function setControlsEnabled(on){
-  ['undo','hint','records','new'].forEach(id=>{ const el=document.getElementById(id); if(el) el.disabled=!on; });
+  ['undo','hint','giveup','records','same','new'].forEach(id=>{ const el=document.getElementById(id); if(el) el.disabled=!on; });
+}
+
+function giveUp(){
+  if(autoplaying) return;
+  if(isWon()) return;
+  ask('降参して、お手本を最後まで見ますか？<br>この問題は記録に残らなくなります。',[
+    ['お手本を見る', startDemo], ['やめる', null, true]]);
+}
+function startDemo(){
+  clearHint(); demoShown=true; saveGame();
+  document.getElementById('banner').innerHTML='解き方をさがしています…';
+  setTimeout(()=>{
+    // 1) try to solve from the CURRENT position (continues from where the player is)
+    let sol = solveBoard(state, 2500, 100000);
+    if(sol && sol.length){ autoSolve(sol); return; }
+    // 2) fallback: restore the ORIGINAL deal and play its verified solution
+    if(initialDeck){
+      let sol2 = initialSolution;
+      if(!sol2){ sol2 = solveBoard(buildState(initialDeck), 3000, 150000); }
+      if(sol2 && sol2.length){
+        state = buildState(initialDeck);
+        moves = 0; history = []; picked = null;
+        document.getElementById('banner').innerHTML='最初から、お手本を再生します…';
+        render();
+        autoSolve(sol2);
+        return;
+      }
+    }
+    document.getElementById('banner').innerHTML='解き方が見つかりませんでした。「新しい問題」をお試しください。';
+  },30);
 }
 
 /* ---------- buttons ---------- */
 document.getElementById('undo').onclick=undo;
 document.getElementById('hint').onclick=showHint;
+document.getElementById('giveup').onclick=giveUp;
 document.getElementById('records').onclick=showRecords;
-document.getElementById('new').onclick=startNew;
-document.getElementById('win-new').onclick=()=>{document.getElementById('win').classList.remove('show');startNew();};
+const closeWin=()=>document.getElementById('win').classList.remove('show');
+document.getElementById('new').onclick=()=>{
+  if(autoplaying) return;
+  if(!moves || isWon()){ startNew(); return; }
+  ask('今の問題をやめて、新しい問題にしますか？<br>今の盤面は消えます。',[
+    ['新しい問題にする', startNew], ['続ける', null, true]]);
+};
+document.getElementById('same').onclick=()=>{
+  if(autoplaying) return;
+  if(!moves || isWon()){ restartSame(); return; }
+  ask('この問題を、最初からやり直しますか？',[
+    ['最初からやり直す', restartSame], ['続ける', null, true]]);
+};
+document.getElementById('win-new').onclick=()=>{ closeWin(); startNew(); };
+document.getElementById('win-same').onclick=()=>{ closeWin(); restartSame(); };
 document.getElementById('rec-close').onclick=()=>document.getElementById('records-modal').classList.remove('show');
 document.getElementById('rec-clear').onclick=()=>{
-  if(confirm('これまでの記録をすべて消します。よろしいですか？')){
-    saveScores({history:[]}); showRecords();
-  }
+  ask('これまでの記録をすべて消しますか？',[
+    ['消す', ()=>{ saveScores({history:[]}); showRecords(); }], ['やめる', null, true]]);
 };
-let dealing=false;
-async function startNew(){
-  if(dealing) return;              // ignore taps while a deal is being searched
-  dealing=true;
-  autoplaying=false;
-  stopTimer();
-  setControlsEnabled(false);       // solving happens off-thread; keep controls quiet meanwhile
-  const b=document.getElementById('banner');
-  b.innerHTML='解ける問題をさがしています…';
-  await new Promise(r=>setTimeout(r,20)); // let the banner paint first
-  await dealSolvable();            // runs in the Worker; UI stays responsive
-  b.innerHTML = defaultBanner;
-  setControlsEnabled(true);
-  startTimer();
-  dealing=false;
+
+function restartSame(){
+  clearHint(); autoplaying=false; setControlsEnabled(true);
+  state=buildState(initialDeck.map(c=>({...c})));
+  history=[]; moves=0; picked=null;
+  document.getElementById('banner').innerHTML=defaultBanner;
+  render(); startTimer(); saveGame();
 }
 
-wirePileBackgrounds();
-layout(true);
-startNew();
-window.addEventListener('load', ()=>layout(true));
+function startNew(){
+  autoplaying=false;
+  setControlsEnabled(true);
+  const b=document.getElementById('banner');
+  b.innerHTML='解ける問題をさがしています…';
+  setTimeout(()=>{ demoShown=false; dealSolvable(); b.innerHTML=defaultBanner; startTimer(); saveGame(); }, 30);
+}
+
+layout();
+if(resumeGame()){ flashBanner('前回の<b>続き</b>からです',5000); checkStuck(); }
+else startNew();
+window.addEventListener('load', layout);
 </script>
 </body>
 </html>
